@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ezperiod"  # the install name; "ezp" is taken on the package index. The import stays ezp
-version = "0.0.1"
+version = "0.0.2"
 description = "Period finding for irregular, multi-band light curves: a learned front end with a fine search."
 readme = "README.md"
 requires-python = ">=3.10"

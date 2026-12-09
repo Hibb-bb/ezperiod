@@ -22,7 +22,7 @@ def star(period, n=300, span=900.0, shape="sine", noise=0.02, seed=0, bands=("g"
 def test_sine(period):
     r = ezp.find_period(*star(period))
     assert r.periodic and abs(r.period / period - 1) < 1e-3 and r.score > 0.9
-    assert r.candidates[0].relation == "best" and r.method == "ls"
+    assert r.candidates[0].relation == "best" and r.method == "fft"
 
 
 def test_two_dips_gets_the_full_period():
@@ -72,3 +72,47 @@ def test_many_and_table():
     table = pd.DataFrame(dict(lc=cells), index=[11, 22])
     out = ezp.find_periods_nested(table)
     assert list(out.index) == [11, 22] and np.allclose(out.period, [0.5, 3.0], rtol=1e-3)
+
+
+def test_table_keeps_columns_and_meta():
+    pd = pytest.importorskip("pandas")
+    t, y, e, b = star(3.0)
+    table = pd.DataFrame(dict(star_id=[7], lc=[pd.DataFrame(dict(mjd=t, mag=y, magerr=e, band=b))]))
+    out = ezp.find_periods_nested(table, keep=["star_id"])
+    meta = ezp.result_meta(keep={"star_id": "int64"})
+    assert list(out.columns) == list(meta.columns) and out.star_id.iloc[0] == 7
+    assert dict(out.dtypes.astype(str)) == dict(meta.dtypes.astype(str))
+
+
+def test_with_nested_pandas_and_lsdb():
+    """The real packages, when they are installed (pip install nested-pandas lsdb)."""
+    pd = pytest.importorskip("pandas")
+    npd = pytest.importorskip("nested_pandas")
+    lsdb = pytest.importorskip("lsdb")
+    periods = [0.5, 3.0]
+    obj = pd.DataFrame(dict(id=[10, 11], ra=[10.0, 200.0], dec=[5.0, -30.0])).set_index("id")
+    src = pd.concat([pd.DataFrame(dict(id=i, mjd=t, mag=y, magerr=e, band=b)) for i, (t, y, e, b) in zip(obj.index, map(star, periods))]).set_index("id")
+    nf = npd.NestedFrame(obj).add_nested(src, "lc")
+    assert np.allclose(ezp.find_periods_nested(nf).period, periods, rtol=1e-3)
+    cat = lsdb.from_dataframe(nf.reset_index(), ra_column="ra", dec_column="dec")
+    res = cat.map_partitions(ezp.find_periods_nested, keep=["id"], meta=ezp.result_meta(keep={"id": "int64"})).compute()
+    assert np.allclose(res.sort_values("id").period, periods, rtol=1e-3) and sorted(res.id) == [10, 11]
+
+
+@pytest.mark.parametrize("method", ["fft", "ls"])
+def test_methods_agree(method):
+    for p, shape in ((0.083, "sine"), (0.31, "dips"), (7.7, "sine"), (120.0, "sine")):
+        r = ezp.find_period(*star(p, n=500, span=1500.0, shape=shape), method=method)
+        assert abs(r.period / p - 1) < 1e-3, (method, p, r.period)
+
+
+def test_many_in_processes_and_a_bad_star():
+    stars = [star(p, seed=i) for i, p in enumerate((0.5, 3.0, 1.2, 9.0))]
+    bad = (np.arange(50.0), np.arange(49.0))  # lengths differ
+    one = ezp.find_periods(stars + [bad], chunk=2)
+    many = ezp.find_periods(stars + [bad], chunk=2, n_jobs=2)
+    assert [r.period for r in one] == [r.period for r in many]
+    assert not one[-1].periodic and one[-1].notes["reason"].startswith("error: ValueError")
+    assert np.allclose([r.period for r in one[:4]], (0.5, 3.0, 1.2, 9.0), rtol=1e-3)
+    with pytest.raises(ValueError):
+        ezp.find_period(*bad)

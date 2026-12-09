@@ -18,5 +18,8 @@ from ezp.lightcurve import LightCurve
 WEIGHTS_VERSION = None  # set when the first weights are released
 
 
-def model_candidates(lc: LightCurve, p_min: float, p_max: float, top: int = 5, windows=(250.0,), device: str = "cpu") -> list[float]:
-    raise NotImplementedError('method="model" is not available yet: no released weights. Use method="ls".')
+def model_candidates_many(lcs: list[LightCurve], p_min: float, p_maxs: list[float], top: int = 5, windows=(250.0,),
+                          device: str = "cpu", **_) -> list[list[float]]:  # fmt: skip
+    """The candidates of many light curves at once: this is where the windows of all the stars of a call
+    will go through the encoder in shared passes."""
+    raise NotImplementedError('method="model" is not available yet: no released weights. Use method="fft" or "ls".')

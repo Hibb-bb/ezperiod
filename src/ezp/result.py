@@ -33,7 +33,8 @@ class PeriodResult:
         """A flat row for a table: no nested objects."""
         c2 = self.candidates[1] if len(self.candidates) > 1 else None
         return dict(period=self.period, score=self.score, periodic=self.periodic, method=self.method, n_points=self.n_points,
-                    period_2=c2.period if c2 else None, score_2=c2.score if c2 else None, relation_2=c2.relation if c2 else None)  # fmt: skip
+                    period_2=c2.period if c2 else None, score_2=c2.score if c2 else None, relation_2=c2.relation if c2 else None,
+                    reason=self.notes.get("reason"))  # fmt: skip
 
     def to_dict(self) -> dict:
         return asdict(self)
